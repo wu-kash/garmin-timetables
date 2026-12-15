@@ -43,7 +43,26 @@
   var selected = null;
   var OUTLINE = { weight: 1.5, fillOpacity: .14 };
   var OUTLINE_SELECTED = { weight: 2.5, fillOpacity: .26 };
+  // One grid cell of the build's outline: its margin past the outermost stops.
+  var OUTLINE_CELL_DEG = 0.02;
   var cityBounds = [];
+
+  // Chaikin corner-cutting. Each cut is capped at `cut` along the edge, so a long edge
+  // keeps its line and the curve stays inside the margin past the outermost stops.
+  function rounded(ring, cut) {
+    for (var pass = 0; pass < 3; pass++) {
+      var out = [];
+      for (var i = 0; i < ring.length; i++) {
+        var a = ring[i], b = ring[(i + 1) % ring.length];
+        var dy = b[0] - a[0], dx = b[1] - a[1];
+        var len = Math.sqrt(dy * dy + dx * dx);
+        var t = len === 0 ? .25 : Math.min(.25, cut / len);
+        out.push([a[0] + t * dy, a[1] + t * dx], [b[0] - t * dy, b[1] - t * dx]);
+      }
+      ring = out;
+    }
+    return ring;
+  }
   var cities = window.CITIES || [];
   var mapEl = document.getElementById("map");
   var mapHint = document.getElementById("map-hint");
@@ -111,7 +130,7 @@
       var at = [city.lat, city.lon];
       cityBounds.push(at);
       if (city.outline) {
-        outlines[city.id] = L.polygon(city.outline.ring, L.extend({
+        outlines[city.id] = L.polygon(rounded(city.outline.ring, OUTLINE_CELL_DEG), L.extend({
           opacity: .95, color: "#ff9616", fillColor: "#ff9616"
         }, OUTLINE)).addTo(map);
         outlines[city.id].on("click", function () { selectCity(city, false); });
